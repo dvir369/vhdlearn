@@ -1,0 +1,42 @@
+# Container-level hardening for running UNTRUSTED VHDL through native GHDL.
+# These flags are the real security boundary — keep them.
+services:
+  ghdl-poc:
+    build: .
+    ports:
+      - "8080:8080"
+
+    # Private-beta access gate + telemetry. ACCESS_PASS is read from your shell/.env
+    # (NOT committed); leave it empty for an open localhost, set it before exposing.
+    environment:
+      - ACCESS_USER=${ACCESS_USER:-tester}
+      - ACCESS_PASS=${ACCESS_PASS:-}
+      - TELEMETRY_FILE=/data/telemetry.jsonl
+
+    # No writable root FS; only an in-memory /tmp for per-job work dirs, plus a
+    # persistent named volume for the telemetry log (survives rebuilds).
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,mode=1777        # GHDL writes lib (.cf) + out.vcd here
+    volumes:
+      - telemetry:/data
+
+    # Strip Linux capabilities and block privilege escalation.
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+    # Resource ceilings (defense-in-depth on top of per-step ulimits in server.js).
+    pids_limit: 256
+    mem_limit: 1g
+    cpus: "2.0"
+
+    restart: unless-stopped
+    # NOTE: this container needs inbound HTTP but makes no outbound calls.
+    # For stronger multi-tenant isolation, wrap each ghdl invocation in
+    # nsjail/bubblewrap, or run the whole service under gVisor/Firecracker.
+
+# Persistent telemetry log; survives `up --build` (removed only with `down -v`).
+volumes:
+  telemetry:

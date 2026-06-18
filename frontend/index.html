@@ -1,0 +1,1216 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>VHDLearn - learn VHDL in your browser</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  :root{
+    --bg:#0b0f19; --panel:#0e1424; --panel2:#0b1020; --border:#1e293b; --ink:#e2e8f0; --muted:#64748b;
+    --emerald:#34d399; --cyan:#22d3ee; --gold:#fbbf24; --bus:#a78bfa; --cursor:#fbbf24;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%} body{margin:0;background:var(--bg);color:var(--ink);font-family:ui-sans-serif,system-ui,'Segoe UI',Roboto,sans-serif;overflow:hidden}
+  .mono{font-family:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,Consolas,monospace}
+
+  /* ---------- view router ---------- */
+  #app{position:relative;height:100vh;width:100vw;overflow:hidden}
+  .view{position:absolute;inset:0;opacity:0;transform:translateY(12px);pointer-events:none;transition:opacity .35s ease, transform .35s ease}
+  .view.active{opacity:1;transform:none;pointer-events:auto}
+
+  /* ---------- landing ---------- */
+  #view-landing{display:flex;align-items:center;justify-content:center;overflow:auto;
+    background:
+      radial-gradient(circle at 50% 22%, rgba(52,211,153,.10), transparent 55%),
+      radial-gradient(circle at 82% 80%, rgba(34,211,238,.08), transparent 50%),
+      linear-gradient(rgba(34,211,238,.045) 1px, transparent 1px) 0 0/44px 44px,
+      linear-gradient(90deg, rgba(34,211,238,.045) 1px, transparent 1px) 0 0/44px 44px,
+      var(--bg);
+  }
+  #view-landing::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center, transparent 55%, rgba(11,15,25,.85) 100%)}
+  .hero{position:relative;text-align:center;max-width:760px;padding:40px 24px}
+  .chip{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border:1px solid var(--border);border-radius:999px;font-size:12px;color:#94a3b8;background:rgba(255,255,255,.02)}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--emerald);box-shadow:0 0 10px var(--emerald)}
+  .hero h1{font-size:clamp(34px,6vw,60px);line-height:1.05;font-weight:800;letter-spacing:-.02em;margin:22px 0 0}
+  .grad{background:linear-gradient(100deg,var(--emerald),var(--cyan) 55%,var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero p{color:#94a3b8;font-size:clamp(15px,2vw,18px);max-width:560px;margin:18px auto 0;line-height:1.6}
+  .cta-row{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin-top:36px}
+  .cta{position:relative;display:inline-flex;align-items:center;gap:10px;padding:15px 28px;border-radius:14px;font-size:16px;font-weight:700;cursor:pointer;border:1px solid transparent;transition:transform .12s ease, box-shadow .2s ease, background .2s ease}
+  .cta:active{transform:translateY(1px) scale(.99)}
+  .cta-primary{background:linear-gradient(120deg,var(--emerald),#10b981);color:#04140c;box-shadow:0 8px 30px -8px rgba(52,211,153,.6)}
+  .cta-primary:hover{box-shadow:0 10px 40px -6px rgba(52,211,153,.8)}
+  .cta-ghost{background:rgba(34,211,238,.06);border-color:rgba(34,211,238,.45);color:#a5f3fc}
+  .cta-ghost:hover{background:rgba(34,211,238,.14);border-color:var(--cyan)}
+  .feat{display:flex;gap:22px;justify-content:center;flex-wrap:wrap;margin-top:46px;color:#64748b;font-size:13px}
+  .feat b{color:#cbd5e1;font-weight:600}
+
+  /* ---------- workbench ---------- */
+  .bar{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--border);background:var(--panel)}
+  .iconbtn{display:grid;place-items:center;width:34px;height:34px;border-radius:9px;border:1px solid var(--border);background:#0b1020;color:#cbd5e1;cursor:pointer;transition:background .15s}
+  .iconbtn:hover{background:#172033}
+  .tab{padding:7px 14px;font:13px/1 'JetBrains Mono',monospace;border-radius:8px 8px 0 0;border:1px solid transparent;cursor:pointer;color:#94a3b8}
+  .tab.active{color:var(--ink);background:var(--panel2);border-color:var(--border);border-bottom-color:transparent}
+  .tab.locked{cursor:default;color:#64748b}
+  .run-btn{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;padding:8px 18px;border-radius:10px;color:#04140c;background:linear-gradient(120deg,var(--emerald),#10b981);cursor:pointer;border:0}
+  .run-btn:disabled{opacity:.6;cursor:default}
+  .ls-solution{margin-top:10px;width:100%;padding:9px 12px;border:1px solid #334155;border-radius:10px;background:transparent;color:#7dd3fc;font-size:13px;font-weight:700;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+  .ls-solution:hover{background:#0b1020;border-color:var(--cyan);color:#bae6fd}
+  .ls-solution:active{transform:translateY(1px)}
+  select,.field{background:#0b1020;border:1px solid var(--border);color:var(--ink);border-radius:9px;padding:7px 10px;font-size:13px}
+  .field{width:90px}
+  #editor{width:100%;height:100%}
+  #console{font:14px/1.75 'JetBrains Mono',ui-monospace,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
+  #console>div{padding:1px 0}
+
+  /* ---------- lesson sidebar (Start Learning track) ---------- */
+  #lesson-sidebar{flex:0 0 360px;max-width:360px;min-width:0;display:flex;flex-direction:column;padding:20px 22px;overflow-y:auto;border-right:1px solid var(--border);background:var(--panel)}
+  #lesson-sidebar.hidden{display:none}
+  .ls-prog{font:700 11px 'JetBrains Mono',monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--emerald)}
+  #ls-title{font-size:21px;font-weight:800;letter-spacing:-.01em;margin:8px 0 16px;color:#f1f5f9;line-height:1.2}
+  .ls-body{color:#cbd5e1;font-size:14.5px;line-height:1.7}
+  .ls-body p{margin:0 0 12px} .ls-body em{color:#e2e8f0;font-style:italic}
+  .ls-body h3{font-size:15px;font-weight:700;color:#e2e8f0;margin:18px 0 8px}
+  .ls-body ul,.ls-body ol{margin:0 0 12px;padding-left:22px} .ls-body li{margin:0 0 7px}
+  .ls-body ul{list-style:disc} .ls-body ol{list-style:decimal} .ls-body b{color:#e2e8f0}
+  .ls-body code{font-family:'JetBrains Mono',monospace;background:#0b1020;border:1px solid var(--border);border-radius:5px;padding:1px 6px;color:var(--cyan);font-size:13px}
+  .ls-task{margin-top:16px;padding:14px 16px;border:1px solid #1f3a2e;background:#08160f;border-radius:10px;color:#bbf7d0;font-size:14px;line-height:1.8}
+  .ls-task b{color:var(--emerald)} .ls-task code{color:#a7f3d0;background:#04140c;border-color:#14532d}
+  /* "any correct solution accepted" note for behaviour-graded challenges */
+  .ls-open{margin-top:12px;padding:10px 13px;border:1px dashed #0e7490;border-radius:9px;background:rgba(34,211,238,.06);color:#a5f3fc;font-size:13px;line-height:1.55}
+  .ls-open b{color:var(--cyan)} .ls-open code{color:#bae6fd;background:#04121a;border-color:#0e7490}
+  .ls-assess{margin-top:24px;padding-top:0}
+  .ls-check{width:100%;padding:12px;border:0;border-radius:11px;font-size:15px;font-weight:700;cursor:pointer;background:linear-gradient(120deg,var(--emerald),#10b981);color:#04140c}
+  .ls-check:hover{filter:brightness(1.07)} .ls-check:active{transform:translateY(1px)}
+  .ls-result{margin-top:12px;font-size:14px;line-height:1.55;min-height:20px}
+  .ls-result code{font-family:'JetBrains Mono',monospace;font-size:12.5px}
+  .ls-result.pass{color:var(--emerald)} .ls-result.fail{color:var(--gold)}
+  .ls-continue{width:100%;margin-top:14px;padding:12px;border:0;border-radius:11px;font-size:14px;font-weight:700;cursor:pointer;background:linear-gradient(120deg,var(--cyan),#0891b2);color:#04121a}
+  .ls-continue:hover{filter:brightness(1.08)} .ls-continue:active{transform:translateY(1px)}
+  .ls-note{margin-top:14px;padding:10px 12px;border:1px dashed var(--border);border-radius:9px;color:#94a3b8;font-size:13px;line-height:1.5}
+  .ls-nav{display:flex;gap:10px;margin-top:14px}
+  .ls-back,.ls-next{flex:1;padding:11px;border-radius:11px;font-size:14px;font-weight:700;cursor:pointer;transition:background .15s ease,opacity .15s ease}
+  .ls-next{border:1px solid #334155;background:#1e293b;color:#e2e8f0}
+  .ls-next:hover:not(:disabled){background:#243049} .ls-next:active:not(:disabled){transform:translateY(1px)}
+  .ls-next:disabled{opacity:.4;cursor:not-allowed;color:#94a3b8}
+  .ls-back{border:1px solid var(--border);background:transparent;color:#94a3b8}
+  .ls-back:hover{background:#0b1020;color:#e2e8f0} .ls-back:active{transform:translateY(1px)}
+  /* on-demand progressive hints (revealed one at a time, only when the user asks) */
+  .ls-hint{margin-top:12px;width:100%;padding:9px 12px;border:1px dashed #4b5563;border-radius:10px;background:transparent;color:#fbbf24;font-size:13px;font-weight:700;cursor:pointer;transition:background .15s ease,border-color .15s ease}
+  .ls-hint:hover:not(:disabled){background:#1c190a;border-color:#fbbf24}
+  .ls-hint:active:not(:disabled){transform:translateY(1px)}
+  .ls-hint:disabled{opacity:.5;cursor:default;color:#94a3b8;border-style:solid}
+  .ls-hint-box{margin-top:10px;display:flex;flex-direction:column;gap:8px}
+  .ls-hint-item{padding:10px 12px;border:1px solid #3f3a12;background:#15140a;border-radius:9px;color:#fde68a;font-size:13px;line-height:1.65}
+  .ls-hint-item b{color:#fbbf24}
+  .ls-hint-item code{font-family:'JetBrains Mono',monospace;background:#04140c;border:1px solid #14532d;border-radius:5px;padding:1px 5px;color:#a7f3d0;font-size:12px}
+  #ls-resizer{flex:0 0 auto;width:7px;cursor:col-resize;position:relative}#ls-resizer::after{content:"";position:absolute;left:3px;top:0;bottom:0;width:1px;background:var(--border)}#ls-resizer:hover::after{background:var(--cyan)}
+  /* smooth waveform reveal (collapsed lesson -> first Run). Width transition is scoped to .ls-anim so resizer drags stay instant. */
+  #lesson-sidebar.ls-anim{transition:flex-basis .45s cubic-bezier(.22,.61,.36,1),max-width .45s cubic-bezier(.22,.61,.36,1)}
+  #right{transition:opacity .38s ease,transform .42s cubic-bezier(.22,.61,.36,1)}
+  #right.wf-entering{opacity:0;transform:translateY(10px) scale(.994)}
+  #right.wf-reveal{opacity:1;transform:none}
+  @media (prefers-reduced-motion: reduce){#lesson-sidebar.ls-anim{transition:none}#right{transition:none}#right.wf-entering{opacity:1;transform:none}}
+
+  /* ---------- table of contents (course syllabus drawer) ---------- */
+  .toc{position:fixed;inset:0;z-index:100;visibility:hidden}
+  .toc.open{visibility:visible}
+  .toc-backdrop{position:absolute;inset:0;background:rgba(2,6,16,.62);opacity:0;transition:opacity .25s}
+  .toc.open .toc-backdrop{opacity:1}
+  .toc-panel{position:absolute;left:0;top:0;bottom:0;width:430px;max-width:90vw;display:flex;flex-direction:column;background:var(--panel);border-right:1px solid var(--border);box-shadow:30px 0 70px -25px rgba(0,0,0,.7);transform:translateX(-100%);transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+  .toc.open .toc-panel{transform:none}
+  .toc-head{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--border);font-size:15px;font-weight:700;color:#e2e8f0}
+  .toc-body{flex:1;overflow-y:auto;padding:10px 12px 24px}
+  .toc-mod{padding:16px 12px 8px;font:700 11px 'JetBrains Mono',monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--emerald)}
+  .toc-item{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:11px 12px;border:1px solid transparent;border-radius:10px;background:transparent;color:#cbd5e1;cursor:pointer;font-size:14px;transition:background .15s,border-color .15s}
+  .toc-item:hover{background:rgba(255,255,255,.04);border-color:var(--border)}
+  .toc-item.current{background:rgba(52,211,153,.08);border-color:rgba(52,211,153,.4);color:#f1f5f9}
+  .toc-item.locked{opacity:.55}
+  .toc-num{font:600 12px 'JetBrains Mono',monospace;color:#64748b;min-width:30px}
+  .toc-item.current .toc-num{color:var(--emerald)}
+  .toc-t{flex:1}
+  .toc-badge{font:600 10px 'JetBrains Mono',monospace;padding:2px 7px;border-radius:999px;letter-spacing:.05em}
+  .toc-badge.cur{background:#06210f;color:var(--emerald);border:1px solid #14532d}
+  .toc-badge.soon{background:#1c1709;color:var(--gold);border:1px solid #3b3320}
+  /* ---------- Report a problem: floating button + modal ---------- */
+  .fab{position:fixed;right:18px;bottom:18px;z-index:90;display:inline-flex;align-items:center;gap:7px;padding:10px 14px;border-radius:999px;border:1px solid var(--border);background:var(--panel);color:#e2e8f0;font-size:13px;font-weight:600;cursor:pointer;box-shadow:0 10px 30px -10px rgba(0,0,0,.6);transition:border-color .15s,transform .15s,background .15s}
+  .fab:hover{border-color:rgba(52,211,153,.5);background:#0f1c17;transform:translateY(-1px)}
+  .fb{position:fixed;inset:0;z-index:110;visibility:hidden}
+  .fb.open{visibility:visible}
+  .fb-backdrop{position:absolute;inset:0;background:rgba(2,6,16,.62);opacity:0;transition:opacity .2s}
+  .fb.open .fb-backdrop{opacity:1}
+  .fb-panel{position:absolute;left:50%;top:50%;transform:translate(-50%,-46%);width:520px;max-width:92vw;max-height:88vh;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--border);border-radius:14px;box-shadow:0 40px 90px -30px rgba(0,0,0,.8);opacity:0;transition:opacity .2s,transform .2s}
+  .fb.open .fb-panel{opacity:1;transform:translate(-50%,-50%)}
+  .fb-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--border);font-size:15px;font-weight:700;color:#e2e8f0}
+  .fb-body{padding:16px 18px 18px;overflow-y:auto}
+  .fb-note{font-size:13px;color:var(--muted);line-height:1.5;margin-bottom:14px}
+  .fb-lbl{display:block;font-size:12px;font-weight:600;color:#cbd5e1;margin:0 0 6px}
+  .fb-ta{width:100%;min-height:120px;resize:vertical;background:#0a1119;border:1px solid var(--border);border-radius:9px;color:#e2e8f0;padding:10px 12px;font-size:13px;font-family:inherit;margin-bottom:14px}
+  .fb-in{width:100%;background:#0a1119;border:1px solid var(--border);border-radius:9px;color:#e2e8f0;padding:9px 12px;font-size:13px;margin-bottom:14px}
+  .fb-ta:focus,.fb-in:focus{outline:none;border-color:rgba(52,211,153,.5)}
+  .fb-hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+  .fb-actions{display:flex;justify-content:flex-end;gap:10px}
+  .fb-cancel{padding:9px 16px;border-radius:9px;border:1px solid var(--border);background:transparent;color:#cbd5e1;cursor:pointer;font-size:13px;font-weight:600}
+  .fb-cancel:hover{background:rgba(255,255,255,.04)}
+  .fb-send{padding:9px 18px;border-radius:9px;border:1px solid #14532d;background:linear-gradient(135deg,var(--emerald),var(--cyan));color:#04121a;cursor:pointer;font-size:13px;font-weight:700}
+  .fb-send:disabled{opacity:.6;cursor:default}
+  .fb-result{margin-top:12px;font-size:13px;min-height:18px}
+
+  /* ---------- waveform: STRICT split ----------
+     .wf            = parent: position relative + overflow hidden (clips nothing scrolls out)
+     #names         = fixed-width label column (never scrolls horizontally)
+     #wave-scroll   = the ONLY horizontal scroller; holds the <svg> canvas
+     .wf-ctl        = controls overlay: absolute, pinned top-right, z-50, detached from scroll */
+  .wf{position:relative;display:flex;min-height:0;height:100%;background:var(--panel2);border:1px solid var(--border);border-radius:10px;overflow:hidden}
+  /* names column sizes to its content (capped), so it never steals graph space */
+  /* min-width pre-reserves room for the widest hover value ("0xC = 1100") so the column does not grow on hover and shove the graph sideways */
+  #names{flex:0 0 auto;width:max-content;min-width:120px;max-width:170px;border-right:1px solid var(--border);background:rgba(255,255,255,.015);overflow:hidden}
+  /* "Signals" header: matches the .axt time-marker typography and aligns to the 0 ns baseline */
+  .nm-head{display:flex;align-items:flex-end;padding:0 14px 10px;border-bottom:1px solid var(--border);font:12px 'JetBrains Mono',monospace;color:#94a3b8;letter-spacing:.03em}
+  .nm-row{display:flex;flex-direction:column;justify-content:center;padding:0 14px;border-bottom:1px solid rgba(255,255,255,.04)}
+  .nm-name{font:600 15px/1.2 'JetBrains Mono',monospace;display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .nm-name.sig{color:var(--cyan)} .nm-name.bus{color:var(--bus)}
+  .nm-val{font:12.5px 'JetBrains Mono',monospace;color:var(--muted);height:16px;margin-top:5px}
+  /* flex-basis:0 so the scroller is sized by available space, NOT by the (oversized) SVG it holds.
+     With flex:1 1 auto the container grew to fit the SVG on zoom-in -> no overflow, no scrollbar. */
+  #wave-scroll{flex:1 1 0;min-width:0;overflow-x:auto;overflow-y:hidden}
+  #wave-scroll .ph{display:flex;align-items:center;justify-content:center;height:100%;color:var(--muted);font-size:14px;text-align:center;padding:0 24px}
+  /* defeat Tailwind Preflight's media max-width cap so the SVG can exceed the viewport on zoom-in */
+  #wave-scroll svg{display:block;max-width:none}
+  svg .grid{stroke:rgba(148,163,184,.10)} svg .axis{stroke:rgba(148,163,184,.35)} svg .rowline{stroke:rgba(148,163,184,.06)}
+  svg .axt{fill:#94a3b8;font:12px 'JetBrains Mono',monospace}
+  svg .wave{fill:none;stroke-width:2.5;stroke-linejoin:round} svg .w-sig{stroke:var(--cyan)} svg .w-bus{stroke:var(--bus)}
+  svg .xband{fill:rgba(248,113,113,.18);stroke:#f87171;stroke-width:1}
+  svg .bustext{fill:#e2e8f0;font:12px 'JetBrains Mono',monospace;text-anchor:middle}
+  svg .cursor{stroke:var(--cursor);stroke-width:1;stroke-dasharray:3 3}
+  svg .playhead{stroke:var(--emerald);stroke-width:1.5;opacity:.9}
+  .wf-ctl{display:flex;gap:8px}
+  .zoom{display:grid;place-items:center;min-width:42px;height:36px;padding:0 12px;border-radius:9px;font-size:17px;font-weight:700;background:#1e293b;color:#e2e8f0;border:1px solid #334155;cursor:pointer;transition:background .15s, transform .08s}
+  .zoom:hover{background:var(--cyan);color:#04121a} .zoom[data-z="fit"],#radix-btn{font-size:13px;letter-spacing:.04em} .zoom[data-z="fit"]:hover{background:var(--emerald)}
+  .zoom:active{transform:scale(.93)}
+  /* ---------- device visualization (lesson `visual`: traffic light, ...) ---------- */
+  .device{flex:0 0 auto;display:flex;align-items:center;gap:18px;padding:9px 14px;margin-bottom:8px;border:1px solid var(--border);border-radius:10px;background:var(--panel2)}
+  .dev-head{font:12px 'JetBrains Mono',monospace;color:#94a3b8;letter-spacing:.03em;display:flex;flex-direction:column;gap:3px;min-width:96px}
+  .dev-head b{color:#cbd5e1;font-weight:700;font-size:12px;letter-spacing:.06em}
+  #dev-time{color:var(--cyan)}
+  .dev-body{display:flex;align-items:center;gap:24px;flex-wrap:wrap}
+  .dev-idle{color:var(--muted);font-size:13px}
+  .tl{display:flex;align-items:center;gap:11px}
+  .tl-housing{display:flex;flex-direction:column;gap:7px;padding:8px;border-radius:9px;background:#0a0e18;border:1px solid #1e293b}
+  .lamp{width:21px;height:21px;border-radius:50%;background:#161b27;border:1px solid #232a3a;transition:background .25s ease,box-shadow .25s ease}
+  .lamp.red.on{background:#ef4444;box-shadow:0 0 13px 2px rgba(239,68,68,.85)}
+  .lamp.yellow.on{background:#fbbf24;box-shadow:0 0 13px 2px rgba(251,191,36,.85)}
+  .lamp.green.on{background:#22c55e;box-shadow:0 0 13px 2px rgba(34,197,94,.85)}
+  .lamp.fault{background:repeating-linear-gradient(45deg,#7f1d1d,#7f1d1d 3px,#161b27 3px,#161b27 6px)}
+  .tl-cap{font:11px 'JetBrains Mono',monospace;color:var(--muted)}
+  .dev-ctl{display:flex;align-items:center;gap:6px;margin-top:1px}
+  .devbtn{display:grid;place-items:center;width:26px;height:24px;border-radius:7px;font-size:13px;background:#1e293b;color:#e2e8f0;border:1px solid #334155;cursor:pointer;transition:background .15s,transform .08s}
+  .devbtn:hover{background:var(--emerald);color:#04140c} .devbtn:active{transform:scale(.92)}
+  .dev-w{display:flex;flex-direction:column;align-items:center;gap:5px}
+  .dev-cap{font:11px 'JetBrains Mono',monospace;color:var(--muted);white-space:nowrap}
+  .lamp.on{background:#34d399;box-shadow:0 0 11px 1px rgba(52,211,153,.8)}   /* generic lit LED; color variants (.lamp.red.on ...) override */
+  .bit-row{display:flex;gap:4px;padding:5px 7px;border-radius:8px;background:#0a0e18;border:1px solid #1e293b}
+  .ssd-row{display:flex;gap:3px;padding:5px 7px;border-radius:8px;background:#0a0e18;border:1px solid #1e293b}
+  .ssd .seg{fill:#1b2433}
+  .ssd .seg.on{fill:#34d399;filter:drop-shadow(0 0 2px rgba(52,211,153,.85))}
+  .sd-bub{fill:#0d1424;stroke:#334155;stroke-width:1.5;transition:fill .2s}
+  .sd-bub.on{stroke-width:0} .sd-bub.on.red{fill:#ef4444} .sd-bub.on.yellow{fill:#fbbf24} .sd-bub.on.green{fill:#22c55e}
+  .sd-lbl{font:10px 'JetBrains Mono',monospace;fill:#94a3b8} .sd-lbl.on{fill:#04140c;font-weight:700}
+  .sd-arrow{stroke:#64748b;stroke-width:1.5;fill:none}
+  #timetip{position:fixed;transform:translate(-50%,-115%);background:#1e293b;color:#fde68a;border:1px solid #334155;padding:4px 10px;border-radius:7px;font:12.5px 'JetBrains Mono',monospace;pointer-events:none;display:none;z-index:60;white-space:nowrap}
+  #resizer{flex:0 0 auto;width:7px;cursor:col-resize;position:relative}#resizer::after{content:"";position:absolute;left:3px;top:0;bottom:0;width:1px;background:var(--border)}#resizer:hover::after{background:var(--cyan)}
+  #v-resizer{flex:0 0 auto;height:8px;margin:4px 0;cursor:row-resize;position:relative}#v-resizer::after{content:"";position:absolute;top:3px;left:0;right:0;height:1px;background:var(--border)}#v-resizer:hover::after{background:var(--cyan)}
+  /* reading steps (waveform hidden): the editor + console fill the freed space so coding gets max width */
+  #split.tv-collapsed #left{flex:1 1 0!important;width:auto!important}
+  @media (max-width:880px){ #split{flex-direction:column} #left,#right{width:auto!important;flex:1 1 50%!important} #resizer{display:none} }
+  .badge{font:11px/1 'JetBrains Mono',monospace;padding:3px 8px;border-radius:999px;border:1px solid var(--border)}
+  .spin{width:14px;height:14px;border:2px solid rgba(0,0,0,.3);border-top-color:#04140c;border-radius:50%;display:inline-block;animation:sp .7s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  ::-webkit-scrollbar{height:11px;width:11px}::-webkit-scrollbar-thumb{background:#243049;border-radius:6px}::-webkit-scrollbar-thumb:hover{background:#334155}
+</style>
+</head>
+<body>
+<div id="timetip"></div>
+<div id="app">
+
+  <!-- ============================ LANDING ============================ -->
+  <section id="view-landing" class="view active">
+    <div class="hero">
+      <span class="chip"><span class="dot"></span> Real GHDL · live waveforms · nothing to install</span>
+      <h1>Write real <span class="grad">VHDL</span>.<br>Run it and see the waveform.</h1>
+      <p>Compile and simulate with GHDL, drive your design with a testbench, and read the result as a waveform. No tools to set up - just open it and start writing.</p>
+      <div class="cta-row">
+        <button class="cta cta-primary" onclick="show('learn')">▶ Start Learning</button>
+        <button class="cta cta-ghost" onclick="show('code')">⌨ Just Code</button>
+      </div>
+      <div class="feat">
+        <span><b>Challenges</b> · guided lessons that grade your design as you go</span>
+        <span><b>Playground</b> · bring your own design and testbench</span>
+        <span><b>Waveforms</b> · every signal drawn out and ready to read</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ WORKBENCH ============================ -->
+  <section id="view-work" class="view">
+    <div class="flex flex-col h-full">
+      <div class="bar">
+        <button class="iconbtn" title="Home" onclick="show('landing')">←</button>
+        <button class="iconbtn" title="Table of Contents" aria-label="Table of Contents" onclick="openTOC()">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5.5 4h8M5.5 8h8M5.5 12h8"/><circle cx="2.4" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="2.4" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="2.4" cy="12" r="1" fill="currentColor" stroke="none"/></svg>
+        </button>
+        <div class="w-7 h-7 rounded-md grid place-items-center font-bold text-sm" style="background:linear-gradient(135deg,var(--emerald),var(--cyan));color:#04121a">V</div>
+        <div id="mode-title" class="text-sm font-semibold"></div>
+        <div id="learn-ctl" class="flex items-center gap-2">
+          <span class="badge" style="color:#fbbf24;border-color:#3b3320;background:#1c1709">🔒 testbench hidden</span>
+        </div>
+        <div id="code-ctl" class="flex items-center gap-2">
+          <label class="text-xs" style="color:var(--muted)">top entity</label>
+          <input id="top-input" class="field mono" value="tb" spellcheck="false" />
+        </div>
+        <div class="flex-1"></div>
+        <span id="status" class="badge" style="color:#94a3b8">checking backend…</span>
+        <button id="run" class="run-btn"><span id="run-ic">▶</span><span id="run-tx">Run</span></button>
+      </div>
+
+      <div id="work-row" class="flex flex-1 min-h-0">
+        <!-- LEFT: lesson instructions + assessment (learn mode only) -->
+        <aside id="lesson-sidebar" class="hidden">
+          <div class="ls-prog" id="ls-progress"></div>
+          <h2 id="ls-title"></h2>
+          <div id="ls-body" class="ls-body"></div>
+          <div class="ls-assess">
+            <div id="ls-result" class="ls-result"></div>
+            <button id="ls-hint" class="ls-hint" style="display:none" onclick="showHint()">💡 Need a hint?</button>
+            <div id="ls-hint-box" class="ls-hint-box"></div>
+            <button id="show-solution" class="ls-solution" style="display:none" onclick="showSolution()" title="Load the correct code for this challenge into the editor">👁 Show Solution</button>
+            <div class="ls-nav">
+              <button id="ls-back" class="ls-back" onclick="prevStep()">← Back</button>
+              <button id="ls-next" class="ls-next" onclick="nextStep()">Next →</button>
+            </div>
+            <button id="ls-continue" class="ls-continue" style="display:none"></button>
+          </div>
+        </aside>
+        <div id="ls-resizer"></div>
+        <!-- RIGHT: editor + console | waveform -->
+      <div id="split" class="flex flex-1 min-h-0 min-w-0 p-3 gap-0">
+        <section id="left" class="flex flex-col min-h-0" style="width:50%;min-width:0">
+          <div id="ed-tabs" class="flex items-end gap-1 px-1"></div>
+          <div id="ed-wrap" class="flex-1 rounded-b-lg rounded-tr-lg overflow-hidden" style="border:1px solid var(--border);min-height:0"><div id="editor"></div></div>
+          <div id="v-resizer"></div>
+          <div id="console-pane" class="rounded-lg flex flex-col" style="background:var(--panel);border:1px solid var(--border);height:200px;flex:0 0 auto">
+            <div class="flex items-center gap-2 px-4 py-2.5 border-b" style="border-color:var(--border)">
+              <span class="text-sm font-semibold tracking-wide" style="color:#cbd5e1">CONSOLE</span>
+              <span id="stage" class="ml-auto text-xs" style="color:var(--muted)"></span>
+            </div>
+            <div id="console" class="flex-1 overflow-auto px-4 py-3"></div>
+          </div>
+        </section>
+
+        <div id="resizer"></div>
+
+        <section id="right" class="flex flex-col min-h-0" style="flex:1 1 0;min-width:0">
+          <!-- DEVICE: live visual (traffic light, ...) for lessons that declare `visual`; scrub via the waveform -->
+          <div id="device" class="device" style="display:none">
+            <div class="dev-head">
+              <b>DEVICE</b>
+              <div class="dev-ctl">
+                <button id="dev-play" class="devbtn" title="Play / pause" aria-label="Play / pause">▶</button>
+                <button id="dev-reset" class="devbtn" title="Reset to start" aria-label="Reset to start">⟲</button>
+                <button id="dev-speed" class="devbtn" title="Playback speed" aria-label="Playback speed" style="width:auto;padding:0 7px">1×</button>
+              </div>
+              <span id="dev-time"></span>
+            </div>
+            <div id="dev-body" class="dev-body"></div>
+          </div>
+          <div class="flex items-center gap-2 px-1 mb-2">
+            <span class="text-sm font-semibold tracking-wide" style="color:#cbd5e1">WAVEFORM</span>
+            <span id="wf-meta" class="text-xs" style="color:var(--muted)"></span>
+            <div class="flex-1"></div>
+            <!-- controls live in the header sub-bar (outside the canvas) so they can never overlap axis labels -->
+            <div class="wf-ctl">
+              <button class="zoom" id="radix-btn" title="Toggle bus radix (hex / binary)" aria-label="Toggle bus radix">HEX</button>
+              <button class="zoom" data-z="out" title="Zoom out" aria-label="Zoom out">−</button>
+              <button class="zoom" data-z="fit" title="Fit to width">FIT</button>
+              <button class="zoom" data-z="in" title="Zoom in" aria-label="Zoom in">+</button>
+            </div>
+          </div>
+          <!-- parent (relative, overflow hidden) -->
+          <div class="wf flex-1">
+            <div id="names"></div>
+            <!-- inner scroll child: the ONLY horizontal scroller, holds the SVG -->
+            <div id="wave-scroll"><div class="ph">Click <span class="mono" style="color:var(--emerald);margin:0 6px">Run</span> to compile on the backend and render the VCD.</div></div>
+          </div>
+        </section>
+      </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TABLE OF CONTENTS drawer -->
+  <div id="toc" class="toc">
+    <div class="toc-backdrop" onclick="closeTOC()"></div>
+    <aside class="toc-panel">
+      <div class="toc-head"><span>Course Syllabus</span><button class="iconbtn" onclick="closeTOC()" aria-label="Close">✕</button></div>
+      <div id="toc-list" class="toc-body"></div>
+    </aside>
+  </div>
+
+  <!-- REPORT A PROBLEM: floating button + modal -->
+  <button id="fab-feedback" class="fab" onclick="openFeedback()" title="Report a problem or a bug">🐞 Report a problem</button>
+  <div id="feedback" class="fb">
+    <div class="fb-backdrop" onclick="closeFeedback()"></div>
+    <div class="fb-panel" role="dialog" aria-modal="true" aria-labelledby="fb-h">
+      <div class="fb-head"><span id="fb-h">Report a problem</span><button class="iconbtn" onclick="closeFeedback()" aria-label="Close">✕</button></div>
+      <div class="fb-body">
+        <p class="fb-note">Found a bug, a wrong explanation, or something confusing? Tell us below. Your current lesson, the code in your editor, and the last error are attached automatically so we can reproduce it.</p>
+        <label class="fb-lbl" for="fb-msg">What went wrong?</label>
+        <textarea id="fb-msg" class="fb-ta" maxlength="4000" placeholder="e.g. On Lesson 5, Challenge 2, the waveform didn't render after I pressed Run..."></textarea>
+        <label class="fb-lbl" for="fb-email">Email (optional, if you'd like a reply)</label>
+        <input id="fb-email" class="fb-in" type="email" maxlength="200" placeholder="you@example.com" />
+        <input id="fb-website" class="fb-hp" tabindex="-1" autocomplete="off" aria-hidden="true" placeholder="Leave this empty" />
+        <div class="fb-actions">
+          <button class="fb-cancel" onclick="closeFeedback()">Cancel</button>
+          <button id="fb-send" class="fb-send" onclick="submitFeedback()">Send report</button>
+        </div>
+        <div id="fb-result" class="fb-result"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.45.0/min/vs/loader.js"></script>
+<script>
+/* ===================================================================== config */
+const API = location.protocol === 'file:' ? 'http://localhost:8080' : '';
+const ENABLE_SOLUTIONS = true;   // set false to remove the "Show Solution" button entirely
+const $ = s => document.querySelector(s);
+// ---- light, anonymous telemetry: step views, run outcomes, grades, show-solution ----
+const SID = (() => { try { let s = localStorage.getItem('tv_sid'); if (!s) { s = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Math.random().toString(36).slice(2); localStorage.setItem('tv_sid', s); } return s; } catch { return 'anon'; } })();
+function track(type, data) {
+  try {
+    const body = JSON.stringify(Object.assign({ type, sid: SID }, data || {}));
+    if (navigator.sendBeacon) navigator.sendBeacon(API + '/api/telemetry', new Blob([body], { type: 'application/json' }));
+    else fetch(API + '/api/telemetry', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }).catch(() => {});
+  } catch {}
+}
+
+const DFF_DESIGN =
+`library ieee;
+use ieee.std_logic_1164.all;
+
+-- Uncomment to use signed/unsigned arithmetic on buses:
+-- use ieee.numeric_std.all;
+
+entity my_design is
+--  port ( );
+end entity;
+
+architecture rtl of my_design is
+
+  -- declare internal signals here
+
+begin
+
+  -- describe your logic here
+
+end architecture;
+`;
+
+const DFF_TB =
+`library ieee;
+use ieee.std_logic_1164.all;
+
+-- Testbench. A testbench has no ports; it drives your design from inside.
+entity tb is
+--  port ( );
+end entity;
+
+architecture sim of tb is
+
+  -- declare signals to wire up to your design here
+
+begin
+
+  -- instantiate your design as work.<entity> and drive its inputs here
+  -- dut : entity work.my_design port map ( ... );
+
+end architecture;
+`;
+
+
+// The course is data-driven: fetched from GET /api/lessons, which serves each
+// backend lessons/<id>/lesson.json (minus the hidden tb.vhd). This is the single
+// source of truth - there is no hardcoded lesson copy in the frontend anymore.
+let LESSONS = [];
+const lessonsReady = fetch(API + '/api/lessons')
+  .then(r => r.json())
+  .then(j => { if (j && j.ok && Array.isArray(j.lessons)) LESSONS = j.lessons; })
+  .catch(() => { /* leave empty; loadLesson/buildTOC degrade gracefully */ });
+
+// Declarative assessment. lesson.json carries a `check` object (a JS function
+// can't live in JSON): { match, notMatch } are regex sources tested against the
+// design, afterBegin restricts the test to the architecture body, lowercase folds
+// case. Mirrors the old lesson1 predicate exactly.
+function passesCheck(check, code) {
+  if (!check) return true;
+  let body = check.lowercase === false ? code : code.toLowerCase();
+  body = body.replace(/--[^\n]*/g, '');                      // assess code, not comments (a TODO hint must never trip a rule)
+  if (check.afterBegin) body = body.split('begin').pop();
+  if (check.match && !new RegExp(check.match).test(body)) return false;
+  if (check.notMatch && new RegExp(check.notMatch).test(body)) return false;
+  return true;
+}
+
+let MODE = 'learn', CUR_LESSON = 'lesson0', CUR_FILE = 'design', CUR_STEP = 0, WF_COLLAPSED = false;
+let RAN_STEPS = new Set();      // step indices that have completed a successful Run (unlocks Next on plain Run-steps)
+let PASSED_STEPS = new Set();   // step indices whose per-step `check` has passed (unlocks Next on challenge steps)
+let HINT_I = 0;                 // how many progressive hints the user has revealed on the current step
+
+/* ===================================================================== Monaco */
+let editor, mDesign, mTb;
+// Multi-file workspace: when the current lesson has a files[] array, MF holds a
+// Monaco model per visible file and CUR_FILES is non-null. All legacy single-file
+// and playground paths key off `CUR_FILES === null` and are untouched.
+let CUR_FILES = null, MF = {}, MF_ORDER = [];
+require.config({ paths: { vs: 'https://cdn.jsdelivr.net/npm/monaco-editor@0.45.0/min/vs' } });
+require(['vs/editor/editor.main'], function () {
+  mDesign = monaco.editor.createModel(DFF_DESIGN, 'vhdl');
+  mTb     = monaco.editor.createModel(DFF_TB, 'vhdl');
+  editor = monaco.editor.create($('#editor'), { model: mDesign, theme: 'vs-dark', automaticLayout: true, minimap: { enabled: false }, fontSize: 14, scrollBeyondLastLine: false, padding: { top: 10 } });
+  editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, run);
+  renderTabs();
+});
+function applyMarkers(errors) {
+  if (!window.monaco) return;
+  const mk = e => ({ startLineNumber: e.line, startColumn: e.col || 1, endLineNumber: e.line, endColumn: (e.col || 1) + 1, message: e.msg, severity: monaco.MarkerSeverity.Error });
+  if (CUR_FILES) {                                  // route diagnostics to the model whose filename matches
+    const by = {};
+    (errors || []).forEach(e => { if (!e.line) return; const base = String(e.file || '').split(/[\\/]/).pop(); (by[base] || (by[base] = [])).push(mk(e)); });
+    for (const n in MF) { const d = MF[n]; if (d && d.model) monaco.editor.setModelMarkers(d.model, 'ghdl', by[n] || []); }
+    return;
+  }
+  const dm = [], tm = [];
+  (errors || []).forEach(e => { if (!e.line) return; (e.file && e.file.endsWith('tb.vhd')) ? tm.push(mk(e)) : dm.push(mk(e)); });
+  monaco.editor.setModelMarkers(mDesign, 'ghdl', dm);
+  monaco.editor.setModelMarkers(mTb, 'ghdl', tm);
+}
+const clearMarkers = () => { if (!window.monaco) return;
+  if (CUR_FILES) { for (const n in MF) { const d = MF[n]; if (d && d.model) monaco.editor.setModelMarkers(d.model, 'ghdl', []); } return; }
+  monaco.editor.setModelMarkers(mDesign, 'ghdl', []); monaco.editor.setModelMarkers(mTb, 'ghdl', []);
+};
+function renderTabs() {
+  const tabs = $('#ed-tabs'); if (!tabs) return;
+  if (CUR_FILES) {                                  // multi-file lesson: a tab per visible file
+    tabs.innerHTML = MF_ORDER.map(name => {
+      const f = MF[name] || {};
+      if (f.hidden) return `<div class="tab locked">🔒 ${name} (hidden)</div>`;
+      const ro = f.editable ? '' : ` <span style="opacity:.55">(read-only)</span>`;
+      return `<div class="tab ${CUR_FILE === name ? 'active' : ''}" onclick="setFile('${name}')">${name}${ro}</div>`;
+    }).join('');
+    return;
+  }
+  let html = `<div class="tab ${CUR_FILE === 'design' ? 'active' : ''}" onclick="setFile('design')">design.vhd</div>`;
+  html += MODE === 'code' ? `<div class="tab ${CUR_FILE === 'tb' ? 'active' : ''}" onclick="setFile('tb')">tb.vhd</div>` : `<div class="tab locked">🔒 tb.vhd (hidden)</div>`;
+  tabs.innerHTML = html;
+}
+function setFile(f) {
+  if (!editor) return;
+  if (CUR_FILES) {
+    const d = MF[f]; if (!d || d.hidden || !d.model) return;
+    CUR_FILE = f; editor.setModel(d.model); editor.updateOptions({ readOnly: !d.editable });
+  } else {
+    CUR_FILE = f; editor.setModel(f === 'tb' ? mTb : mDesign); editor.updateOptions({ readOnly: false });
+  }
+  renderTabs(); editor.focus();
+}
+// ---- multi-file workspace helpers (lessons carrying a files[] array) --------
+function mfEditableNames() { return MF_ORDER.filter(n => MF[n] && MF[n].editable && !MF[n].hidden); }
+function teardownMF() {
+  for (const n in MF) { const d = MF[n]; if (d && d.model) d.model.dispose(); }
+  MF = {}; MF_ORDER = []; CUR_FILES = null; CUR_FILE = 'design';
+  if (editor) { editor.setModel(mDesign); editor.updateOptions({ readOnly: false }); }
+}
+function setupMF(l) {
+  if (!editor || !window.monaco) { setTimeout(() => { if (CUR_LESSON === l.id) setupMF(l); }, 60); return; }
+  teardownMF();
+  CUR_FILES = l.files;
+  MF_ORDER = [...l.files].sort((a, b) => (a.order ?? 99) - (b.order ?? 99)).map(f => f.name);
+  for (const f of l.files) {
+    if (f.hidden) { MF[f.name] = { hidden: true }; continue; }
+    MF[f.name] = { model: monaco.editor.createModel(f.starter || '', 'vhdl'), editable: !!f.editable, hidden: false };
+  }
+  const primary = mfEditableNames()[0] || MF_ORDER.find(n => MF[n] && !MF[n].hidden) || MF_ORDER[0];
+  CUR_FILE = primary;
+  const d = MF[primary];
+  if (d && d.model) { editor.setModel(d.model); editor.updateOptions({ readOnly: !d.editable }); }
+  renderTabs();
+}
+// the source string graded for a step: the file named by check.file (or the active tab)
+function gradedCode(check) {
+  if (CUR_FILES) { const fname = (check && check.file) || CUR_FILE; const d = MF[fname] || MF[CUR_FILE]; return d && d.model ? d.model.getValue() : ''; }
+  return mDesign.getValue();
+}
+
+/* ===================================================================== views */
+function show(target) {
+  const work = target === 'learn' || target === 'code';
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === (work ? 'view-work' : 'view-' + target)));
+  if (work) { setMode(target); requestAnimationFrame(() => { editor && editor.layout(); if (PARSED) setFit(); }); }
+}
+function setMode(mode) {
+  MODE = mode; CUR_FILE = 'design';
+  $('#mode-title').textContent = mode === 'learn' ? 'Challenge' : 'Playground';
+  $('#learn-ctl').style.display = mode === 'learn' ? 'flex' : 'none';
+  $('#code-ctl').style.display = mode === 'code' ? 'flex' : 'none';
+  const sb = $('#lesson-sidebar'); $('#ls-resizer').style.display = mode === 'learn' ? '' : 'none';
+  if (mode === 'learn') { sb.classList.remove('hidden'); loadLesson(CUR_LESSON); }
+  else { teardownMF(); CUR_VISUAL = null; renderDevice(0); sb.classList.add('hidden'); setCollapsed(false, false); const solb = $('#show-solution'); if (solb) solb.style.display = 'none'; if (mDesign) mDesign.setValue(DFF_DESIGN); if (mTb) mTb.setValue(DFF_TB); }   // playground: no device, no collapse, no solutions
+  if (editor && !CUR_FILES) editor.setModel(mDesign);   // multi-file learn lesson keeps its own active model
+  renderTabs();
+}
+// progressive disclosure: hide the waveform + give instructions max focus, then reveal on Run.
+// Symmetric: reading steps collapse (wide text), Run/result steps expand (show waveform).
+// `animate` defaults to true; pass false for instant changes (lesson load / mode switch).
+function setCollapsed(on, animate) {
+  const was = WF_COLLAPSED;
+  WF_COLLAPSED = on;
+  if (on) stopPlay();   // reading step: halt device playback
+  const sb = $('#lesson-sidebar'), right = $('#right');
+  const split = $('#split'); if (split) split.classList.toggle('tv-collapsed', on);   // editor fills the freed space while reading
+  $('#resizer').style.display = on ? 'none' : '';
+  clearTimeout(setCollapsed._t);
+  const willAnimate = animate !== false && was !== on;   // animate only a real state change
+
+  if (on) {                                    // ---- collapse (hide waveform, widen text) ----
+    if (!willAnimate) {                        // instant
+      sb.classList.remove('ls-anim');
+      sb.style.flex = '0 0 clamp(380px, 50%, 600px)'; sb.style.maxWidth = 'none';
+      right.style.display = 'none';
+      right.classList.remove('wf-reveal', 'wf-entering');
+      if (editor) editor.layout();
+      return;
+    }
+    // animated collapse: fade the panel out, shrink the sidebar back to 58%, then hide it
+    sb.classList.add('ls-anim');
+    right.classList.remove('wf-reveal'); right.classList.add('wf-entering');
+    requestAnimationFrame(() => { sb.style.flex = '0 0 clamp(380px, 50%, 600px)'; sb.style.maxWidth = 'none'; if (editor) editor.layout(); });
+    setCollapsed._t = setTimeout(() => {
+      if (!WF_COLLAPSED) return;                // expanded again mid-animation
+      sb.classList.remove('ls-anim');
+      right.style.display = 'none';
+      if (editor) editor.layout();
+    }, 470);
+    return;
+  }
+
+  // ---- expand (reveal waveform) ----
+  right.style.display = '';                     // back to flex (Tailwind .flex)
+  if (!willAnimate) {                           // instant
+    sb.classList.remove('ls-anim');
+    sb.style.flex = ''; sb.style.maxWidth = '';
+    right.classList.remove('wf-entering'); right.classList.add('wf-reveal');
+    if (editor) editor.layout();
+    if (PARSED) setFit();
+    return;
+  }
+  // animated reveal: animate the sidebar width, then render at the final width and fade the
+  // panel in (so we never fit to a mid-animation width).
+  right.classList.remove('wf-reveal'); right.classList.add('wf-entering');
+  sb.classList.add('ls-anim');                 // enable width transition; basis is still 58% inline
+  requestAnimationFrame(() => { sb.style.flex = ''; sb.style.maxWidth = ''; if (editor) editor.layout(); });
+  setCollapsed._t = setTimeout(() => {
+    if (WF_COLLAPSED) return;                   // user collapsed/navigated mid-animation
+    sb.classList.remove('ls-anim');
+    if (PARSED) setFit();
+    if (editor) editor.layout();
+    requestAnimationFrame(() => { right.classList.remove('wf-entering'); right.classList.add('wf-reveal'); });
+  }, 470);
+}
+function loadLesson(id) {
+  if (!LESSONS.length) { lessonsReady.then(() => loadLesson(id)); return; }   // wait for GET /api/lessons
+  const idx = LESSONS.findIndex(l => l.id === id); if (idx < 0) return;
+  const l = LESSONS[idx]; CUR_LESSON = id; CUR_STEP = 0; RAN_STEPS = new Set(); PASSED_STEPS = new Set();
+  track('lesson_open', { lesson: id });
+  if (l.files) setupMF(l);                                 // multi-file lesson: build a model per file
+  else { if (CUR_FILES) teardownMF(); if (l.starter && mDesign) mDesign.setValue(l.starter); }   // block-based lessons set code per step instead
+  stopPlay(); CUR_VISUAL = (l.visual && l.visual.length) ? l.visual : null; renderDevice(CURRENT_T);   // device widgets for this lesson (if any)
+  renderStep(false);                                       // initial render: no animation
+}
+// render the current step: its text, its revealed code blocks, and the Next/grade controls
+function renderStep(animate) {
+  const l = LESSONS.find(x => x.id === CUR_LESSON); if (!l) return;
+  const steps = l.steps && l.steps.length ? l.steps : [{ text: l.instructions || '' }];
+  CUR_STEP = Math.max(0, Math.min(CUR_STEP, steps.length - 1));
+  track('step_view', { lesson: CUR_LESSON, step: CUR_STEP, steps: steps.length });
+  const s = steps[CUR_STEP];
+  $('#ls-progress').textContent = `${l.module} · Step ${CUR_STEP + 1} of ${steps.length}`;
+  $('#ls-title').textContent = l.title;
+  $('#ls-body').innerHTML = (s.text || '') + (l.active ? '' : `<div class="ls-note">Preview - this lesson's simulator is coming soon.</div>`);
+  if (l.files) {
+    if (s.set) for (const k in s.set) { const d = MF[k]; if (d && d.model) d.model.setValue(s.set[k]); }   // optional per-step content swap
+    if (s.focus && MF[s.focus] && !MF[s.focus].hidden) setFile(s.focus);                                   // jump to the file this step works on
+  }
+  else if (l.blocks && s.reveal && mDesign) mDesign.setValue(s.reveal.map(k => l.blocks[k] || '').join(''));
+  $('#ls-next').style.display = (CUR_STEP === steps.length - 1) ? 'none' : 'block';
+  $('#ls-back').style.display = (CUR_STEP === 0) ? 'none' : 'block';
+  refreshNextLock();
+  // reading steps show the wide-text layout; the waveform only stays open on a step
+  // whose simulation has already been run (so e.g. lesson1 step 5 -> step 6 re-collapses).
+  const shouldExpand = !l.collapsed || (!!PARSED && RAN_STEPS.has(CUR_STEP));
+  setCollapsed(!shouldExpand, animate);
+  // reset the on-demand hint UI for this step
+  HINT_I = 0; $('#ls-hint-box').innerHTML = '';
+  const hints = stepHints(s, l, CUR_STEP === steps.length - 1);
+  const hb = $('#ls-hint');
+  if (hints) { hb.style.display = 'block'; hb.disabled = false; hb.textContent = '💡 Need a hint?'; }
+  else hb.style.display = 'none';
+  // "Show Solution" button (sidebar, under the hint): visible only on steps that carry a solution
+  const solBtn = $('#show-solution');
+  if (solBtn) solBtn.style.display = (ENABLE_SOLUTIONS && s && s.solution) ? 'block' : 'none';
+  const res = $('#ls-result'); res.textContent = ''; res.className = 'ls-result';
+  $('#ls-continue').style.display = 'none';
+}
+// progressive hints: a step's `hints:[...]` (or the lesson's on the final step), revealed one
+// per click so the answer is never shown until the user explicitly asks for it.
+function stepHints(s, l, isLast) {
+  if (s && Array.isArray(s.hints) && s.hints.length) return s.hints;
+  if (isLast && l && Array.isArray(l.hints) && l.hints.length) return l.hints;
+  return null;
+}
+function showHint() {
+  const l = LESSONS.find(x => x.id === CUR_LESSON); if (!l) return;
+  const steps = l.steps && l.steps.length ? l.steps : [{}];
+  const hints = stepHints(steps[CUR_STEP], l, CUR_STEP === steps.length - 1); if (!hints) return;
+  if (HINT_I >= hints.length) return;
+  const item = document.createElement('div');
+  item.className = 'ls-hint-item';
+  item.innerHTML = `<b>Hint ${HINT_I + 1}:</b> ${hints[HINT_I]}`;
+  $('#ls-hint-box').appendChild(item);
+  HINT_I++;
+  const hb = $('#ls-hint');
+  if (HINT_I >= hints.length) { hb.disabled = true; hb.textContent = 'No more hints'; }
+  else hb.textContent = `💡 Another hint (${HINT_I}/${hints.length})`;
+}
+// reveal the stored solution for the current challenge into the editor (gated by ENABLE_SOLUTIONS)
+function showSolution() {
+  if (!ENABLE_SOLUTIONS) return;
+  const l = LESSONS.find(x => x.id === CUR_LESSON); if (!l) return;
+  const steps = l.steps && l.steps.length ? l.steps : [];
+  const s = steps[CUR_STEP];
+  if (!s || !s.solution) return;
+  track('show_solution', { lesson: CUR_LESSON, step: CUR_STEP });
+  if (CUR_FILES) {
+    if (typeof s.solution === 'object') { for (const k in s.solution) { const d = MF[k]; if (d && d.model) d.model.setValue(s.solution[k]); } }   // per-file solution map
+    else { const d = MF[CUR_FILE]; if (d && d.model && d.editable) d.model.setValue(s.solution); }                                                 // string -> active editable file
+  } else if (mDesign) mDesign.setValue(s.solution);
+  if (editor) editor.focus();
+}
+// Gating for the Next button. A step can require either:
+//   - a per-step `check` (a "challenge step") -> satisfied once that check passes, or
+//   - a plain Run (`.ls-task` box / explicit requireRun flag)  -> satisfied once it has run.
+function stepNeedsRun(s) { return !!(s && (s.requireRun || /class="ls-task"/.test(s.text || ''))); }
+function stepSatisfied(i, s) {
+  if (s && s.check) return PASSED_STEPS.has(i);   // challenge step: must pass its check
+  if (stepNeedsRun(s)) return RAN_STEPS.has(i);   // run step: must have simulated
+  return true;                                    // reading step: always free to advance
+}
+function refreshNextLock() {
+  const l = LESSONS.find(x => x.id === CUR_LESSON); if (!l) return;
+  const steps = l.steps && l.steps.length ? l.steps : [{ text: l.instructions || '' }];
+  const s = steps[CUR_STEP];
+  const isLast = CUR_STEP === steps.length - 1;
+  const locked = !isLast && !stepSatisfied(CUR_STEP, s);   // last step advances via Continue, never Next
+  const next = $('#ls-next');
+  next.disabled = locked;
+  next.title = locked ? (s && s.check ? 'Solve the challenge and Run to continue.' : 'Press Run and let the simulation finish to continue.') : '';
+}
+function nextStep() { if ($('#ls-next').disabled) return; CUR_STEP++; renderStep(true); }
+function prevStep() { if (CUR_STEP > 0) { CUR_STEP--; renderStep(true); } }
+
+/* ===================================================================== VCD parse */
+const VCD_UNIT_FS = { fs: 1, ps: 1e3, ns: 1e6, us: 1e9, ms: 1e12, s: 1e15 };
+const VCD_DISPLAY = [['s', 1e15], ['ms', 1e12], ['µs', 1e9], ['ns', 1e6], ['ps', 1e3], ['fs', 1]];
+function parseVCD(text) {
+  let t = 0, maxT = 0, depth = 0, inDefs = true;
+  const vars = [], signals = [], byId = {};
+  let tickFs = 1;
+  const tsm = String(text).match(/\$timescale\s+([0-9.]+)\s*([a-zµ]+)\s*\$end/i);
+  if (tsm) { const mag = parseFloat(tsm[1]) || 1; const u = tsm[2].toLowerCase().replace('µ', 'u'); tickFs = mag * (VCD_UNIT_FS[u] || 1); }
+  const finalize = () => {
+    // A PORT of the UUT appears in BOTH the tb scope (depth<=1) and the instance
+    // scope (depth>=2). A tb-only utility (e.g. `done`) - or a DUT-internal signal -
+    // appears in only one. Keep the intersection so the student sees only real ports.
+    const shallow = new Set(), deep = new Set();
+    for (const v of vars) (v.depth <= 1 ? shallow : deep).add(v.name);
+    const ports = new Set([...shallow].filter(n => deep.has(n)));
+    const portFilter = ports.size > 0;                    // fall back to "show all" if there's no instance hierarchy
+    const kept = new Map();
+    for (const v of vars) {
+      if (portFilter && !ports.has(v.name)) continue;     // hide `done` and other non-port signals
+      const e = kept.get(v.name); if (!e || v.depth < e.depth) kept.set(v.name, v);
+    }
+    for (const v of kept.values()) { const s = { name: v.name, id: v.id, size: v.size, changes: [] }; signals.push(s); byId[v.id] = s; }
+  };
+  for (const raw of String(text).split(/\r?\n/)) {
+    const line = raw.trim(); if (!line) continue;
+    if (inDefs) {
+      if (line.startsWith('$scope')) { depth++; continue; }
+      if (line.startsWith('$upscope')) { depth--; continue; }
+      if (line.startsWith('$var')) { const p = line.split(/\s+/); const nm = p[4].replace(/\[\d+:\d+\]$/, ''); vars.push({ size: +p[2], id: p[3], name: nm, depth }); continue; }
+      if (line.startsWith('$enddefinitions')) { finalize(); inDefs = false; }
+      continue;
+    }
+    if (line[0] === '$') continue;
+    if (line[0] === '#') { t = +line.slice(1); if (t > maxT) maxT = t; continue; }
+    if (line[0] === 'b' || line[0] === 'B') { const sp = line.indexOf(' '); const id = line.slice(sp + 1).trim(); byId[id] && byId[id].changes.push({ t, v: line.slice(1, sp) }); }
+    else { const id = line.slice(1); byId[id] && byId[id].changes.push({ t, v: line[0] }); }
+  }
+  const maxFs = maxT * tickFs;
+  const [unit, unitFs] = VCD_DISPLAY.find(([, f]) => maxFs >= f) || ['ns', 1e6];
+  for (const s of signals) for (const c of s.changes) c.t = (c.t * tickFs) / unitFs;   // ticks -> display units
+  return { signals, tEnd: (maxT * tickFs) / unitFs || 1, unit };
+}
+
+/* ===================================================================== renderer
+   Single source of truth for the X axis: timeWidthFactor = pixels per 1 unit of
+   (display) simulation time. Everything - svg width, grid, labels, transitions -
+   is time * timeWidthFactor. No CSS transforms, no viewBox tricks. */
+let PARSED = null, timeWidthFactor = 1, isFitted = true, busRadix = 'hex';
+let LAST_SIM = null;   // the most recent /api/simulate response (for behavioral grading: .assertFailures)
+const niceNum = raw => { const p = Math.pow(10, Math.floor(Math.log10(raw))); const m = raw / p; return (m < 1.5 ? 1 : m < 3 ? 2 : m < 7 ? 5 : 10) * p; };  // round to a 1/2/5 * 10^n step
+const fmtT = t => (Math.abs(t) < 1e-12 ? 0 : +t.toPrecision(4)).toString();   // clean labels for both ns and sub-ns steps
+const sbit = v => (({ '0': '0', '1': '1', 'l': '0', 'h': '1', 'z': 'z', 'u': 'x', 'x': 'x', 'w': 'x', '-': 'x' })[String(v).toLowerCase()] || 'x');
+const busHex = v => '0x' + BigInt('0b' + v).toString(16).toUpperCase();
+const busText = v => /^[01]+$/.test(v) ? (busRadix === 'bin' ? v : busHex(v)) : ('b' + v);   // in-wave label follows the global HEX/BIN toggle
+const busBoth = v => /^[01]+$/.test(v) ? (busHex(v) + ' = ' + v) : ('b' + v);                 // hover column always shows both: 0xC = 1100
+const valueAt = (sig, t) => { let v = sig.changes.length ? sig.changes[0].v : 'x'; for (const c of sig.changes) { if (c.t <= t + 1e-9) v = c.v; else break; } return v; };
+const klass = sig => sig.size > 1 ? 'bus' : 'sig';
+
+/* ===================================================================== device
+   A lesson's `visual:[{type,signal,...}]` is rendered as live widgets driven by
+   the signal values at CURRENT_T (the playhead). renderDevice(t) is called on a
+   fresh Run and on every scrub of the waveform. Frontend-only; reads PARSED. */
+let CURRENT_T = 0, CUR_VISUAL = null, PLAYING = false, PLAY_RAF = 0, PLAY_LAST = 0;
+const PLAY_MS = 9000;   // wall-clock ms for one full simulation sweep at 1x speed
+const SPEEDS = [0.5, 1, 2]; let PLAY_SPEED_I = 1;   // playback speed multipliers; default 1x
+// class suffix for one lamp/bit: '1'->on, '0'->off, x/u/z->fault. VCD bus values are MSB-first.
+function lampState(val, bitIndex) {
+  if (val == null) return '';
+  const v = String(val).toLowerCase();
+  const c = v[v.length - 1 - bitIndex];
+  return c === '1' ? 'on' : (c === '0' ? '' : 'fault');
+}
+function renderTrafficLight(spec, val) {
+  const bits = spec.bits || { red: 2, yellow: 1, green: 0 };
+  const r = lampState(val, bits.red), y = lampState(val, bits.yellow), g = lampState(val, bits.green);
+  const cap = (val == null) ? `${spec.signal}: no signal`
+    : `${spec.signal} = ` + (/^[01]+$/.test(String(val)) ? busText(val) + ' (' + val + ')' : String(val));
+  return `<div class="tl"><div class="tl-housing"><div class="lamp red ${r}"></div><div class="lamp yellow ${y}"></div><div class="lamp green ${g}"></div></div><div class="tl-cap">${cap}</div></div>`;
+}
+function renderLed(spec, val) {
+  const st = lampState(val, spec.bit || 0);
+  return `<div class="dev-w"><div class="lamp ${spec.color || ''} ${st}" style="width:18px;height:18px"></div><div class="dev-cap">${spec.label || spec.signal}</div></div>`;
+}
+function renderBitArray(spec, val, sig) {
+  const n = sig ? sig.size : (val ? String(val).length : 1);
+  const v = (val == null) ? null : String(val).padStart(n, '0');
+  let cells = '';
+  for (let i = 0; i < n; i++) {                                   // i = 0 is the MSB (VCD strings are MSB-first)
+    const c = v ? v[i] : '';
+    const st = (c === '1') ? 'on' : (c === '0' || c === '') ? '' : 'fault';
+    cells += `<div class="lamp ${st}" style="width:15px;height:15px"></div>`;
+  }
+  const cap = (spec.label || spec.signal) + (v && /^[01]+$/.test(v) ? ' = ' + busText(v) : '');
+  return `<div class="dev-w"><div class="bit-row">${cells}</div><div class="dev-cap">${cap}</div></div>`;
+}
+const SEG7 = { '0': 'abcdef', '1': 'bc', '2': 'abdeg', '3': 'abcdg', '4': 'bcfg', '5': 'acdfg', '6': 'acdefg', '7': 'abc', '8': 'abcdefg', '9': 'abcdfg', 'a': 'abcefg', 'b': 'cdefg', 'c': 'adef', 'd': 'bcdeg', 'e': 'adefg', 'f': 'aefg' };
+function sevenSegDigit(ch) {
+  const on = SEG7[String(ch).toLowerCase()] || '';
+  const seg = (k, x, y, w, h) => `<rect class="seg ${on.includes(k) ? 'on' : ''}" x="${x}" y="${y}" width="${w}" height="${h}" rx="1.5"/>`;
+  return `<svg class="ssd" viewBox="0 0 24 42" width="22" height="38">${seg('a', 5, 2, 14, 4)}${seg('f', 2, 5, 4, 14)}${seg('b', 18, 5, 4, 14)}${seg('g', 5, 19, 14, 4)}${seg('e', 2, 22, 4, 14)}${seg('c', 18, 22, 4, 14)}${seg('d', 5, 36, 14, 4)}</svg>`;
+}
+function renderSevenSeg(spec, val, sig) {
+  const radix = spec.radix === 'hex' ? 16 : 10;
+  const isNum = val != null && /^[01]+$/.test(String(val));
+  const str = isNum ? parseInt(String(val), 2).toString(radix) : null;
+  const maxV = sig ? Math.pow(2, sig.size) - 1 : 15;
+  const digits = spec.digits || (radix === 16 ? Math.max(1, Math.ceil((sig ? sig.size : 4) / 4)) : String(maxV).length);
+  const padded = (str == null) ? ' '.repeat(digits) : str.padStart(digits, ' ').slice(-digits);
+  let cells = '';
+  for (let i = 0; i < digits; i++) cells += sevenSegDigit(padded[i]);
+  return `<div class="dev-w"><div class="ssd-row">${cells}</div><div class="dev-cap">${spec.label || spec.signal}${isNum ? '' : ' = X'}</div></div>`;
+}
+// live FSM state diagram: boxes + arrows (cyclic), highlighting the state whose `value` matches the signal now.
+function renderStateDiagram(spec, val) {
+  const states = spec.states || [];
+  const cur = states.findIndex(s => s.value === String(val));
+  const bw = 46, bh = 24, gap = 18, padX = 8, by = 22;
+  const bx = i => padX + i * (bw + gap);
+  const w = padX * 2 + states.length * bw + Math.max(0, states.length - 1) * gap;
+  const h = by + bh + 8, cyl = by + bh / 2;
+  let arrows = '', boxes = '';
+  for (let i = 0; i < states.length; i++) {
+    const x = bx(i), s = states[i], on = i === cur;
+    if (i < states.length - 1) arrows += `<line class="sd-arrow" x1="${x + bw}" y1="${cyl}" x2="${bx(i + 1) - 5}" y2="${cyl}" marker-end="url(#sd-ah)"/>`;
+    boxes += `<rect class="sd-bub ${on ? 'on ' + (s.color || '') : ''}" x="${x}" y="${by}" width="${bw}" height="${bh}" rx="8"/>`;
+    boxes += `<text class="sd-lbl ${on ? 'on' : ''}" x="${x + bw / 2}" y="${cyl + 4}" text-anchor="middle">${s.name}</text>`;
+  }
+  if (states.length > 1) {                                  // loop-back arc from last state over the top to the first
+    const xa = bx(states.length - 1) + bw / 2, xb = bx(0) + bw / 2;
+    arrows += `<path class="sd-arrow" d="M ${xa} ${by - 1} C ${xa} 4, ${xb} 4, ${xb} ${by - 1}" marker-end="url(#sd-ah)"/>`;
+  }
+  const defs = `<defs><marker id="sd-ah" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#64748b"/></marker></defs>`;
+  return `<div class="dev-w"><svg class="sd" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${defs}${arrows}${boxes}</svg><div class="dev-cap">state = ${cur >= 0 ? states[cur].name : '-'}</div></div>`;
+}
+const WIDGETS = { 'traffic-light': renderTrafficLight, 'led': renderLed, 'bit-array': renderBitArray, 'seven-seg': renderSevenSeg, 'state-diagram': renderStateDiagram };
+function renderDevice(t) {
+  const dev = $('#device'); if (!dev) return;
+  if (!CUR_VISUAL || !CUR_VISUAL.length) { dev.style.display = 'none'; return; }
+  dev.style.display = '';
+  const tt = $('#dev-time'); if (tt) tt.textContent = PARSED ? `t = ${fmtT(t)} ${PARSED.unit}` : '';
+  const body = $('#dev-body');
+  if (!PARSED) { body.innerHTML = '<span class="dev-idle">Press Run, then hover the waveform to scrub the device through time.</span>'; return; }
+  let html = '';
+  for (const spec of CUR_VISUAL) {
+    const sig = PARSED.signals.find(s => s.name === spec.signal);
+    const val = sig ? valueAt(sig, t) : null;
+    const w = WIDGETS[spec.type];
+    if (w) html += w(spec, val, sig);
+  }
+  body.innerHTML = html || '<span class="dev-idle">No matching signals to display.</span>';
+}
+// ---- playback: sweep CURRENT_T across the simulation, animating the device + a playhead line ----
+function stopPlay() { PLAYING = false; if (PLAY_RAF) cancelAnimationFrame(PLAY_RAF); PLAY_RAF = 0; const b = $('#dev-play'); if (b) b.textContent = '▶'; }
+function positionPlayhead() {
+  const sc = $('#wave-scroll'); const svg = sc && sc.querySelector('svg'); if (!svg) return;
+  const ph = svg.querySelector('#playhead'); if (!ph) return;
+  if (!PARSED || !CUR_VISUAL) { ph.style.display = 'none'; return; }
+  const x = (CURRENT_T * timeWidthFactor).toFixed(1);
+  ph.style.display = ''; ph.setAttribute('x1', x); ph.setAttribute('x2', x);
+}
+function playTick(ts) {
+  if (!PLAYING || !PARSED) return;
+  const dt = Math.min(100, ts - PLAY_LAST); PLAY_LAST = ts;
+  CURRENT_T += (PARSED.tEnd / PLAY_MS) * SPEEDS[PLAY_SPEED_I] * dt;
+  if (CURRENT_T >= PARSED.tEnd) CURRENT_T = 0;   // loop the cycle
+  renderDevice(CURRENT_T); positionPlayhead();
+  PLAY_RAF = requestAnimationFrame(playTick);
+}
+function playPause() {
+  if (!PARSED || !CUR_VISUAL) return;
+  if (PLAYING) { stopPlay(); return; }
+  if (CURRENT_T >= PARSED.tEnd - 1e-9) CURRENT_T = 0;
+  PLAYING = true; PLAY_LAST = performance.now(); const b = $('#dev-play'); if (b) b.textContent = '⏸';
+  PLAY_RAF = requestAnimationFrame(playTick);
+}
+function playReset() { CURRENT_T = 0; PLAY_LAST = performance.now(); renderDevice(0); positionPlayhead(); }
+function cycleSpeed() { PLAY_SPEED_I = (PLAY_SPEED_I + 1) % SPEEDS.length; const b = $('#dev-speed'); if (b) b.textContent = SPEEDS[PLAY_SPEED_I] + '×'; }
+
+// pixels/unit needed for the whole timeline to span exactly the scroll viewport
+const fitFactor = () => { const s = $('#wave-scroll'); return PARSED ? Math.max(1e-4, (s.clientWidth - 1) / PARSED.tEnd) : 1; };
+
+function renderWaveform() {
+  const scroll = $('#wave-scroll'), names = $('#names');
+  if (!PARSED) return;
+  const sigs = PARSED.signals, tEnd = PARSED.tEnd;
+  const top = 38, rowH = 58, SLEW = 5;
+
+  const W = tEnd * timeWidthFactor;          // physical SVG width = maxTime * factor
+  const H = top + sigs.length * rowH + 8;
+  const xOf = t => t * timeWidthFactor;      // every x-coordinate goes through this
+
+  // label column
+  let nh = `<div class="nm-head" style="height:${top}px">Signals</div>`;
+  sigs.forEach((s, k) => { nh += `<div class="nm-row" style="height:${rowH}px"><span class="nm-name ${klass(s)}">${s.name}${s.size > 1 ? `[${s.size - 1}:0]` : ''}</span><span class="nm-val" id="val-${k}"></span></div>`; });
+  names.style.height = H + 'px'; names.innerHTML = nh;
+
+  // grid + time markers - tick DENSITY follows the zoom: ~1 tick per TARGET_TICK_PX
+  // pixels, so zooming in reveals finer time steps (more points appear on the axis),
+  // and zooming out coalesces them. Step is snapped to a 1/2/5 value for clean labels.
+  const TARGET_TICK_PX = 90;
+  const gs = niceNum(Math.max(1e-9, TARGET_TICK_PX / timeWidthFactor));
+  let grid = '', axis = '';
+  for (let i = 0; i * gs <= tEnd + 1e-6 && i < 1000; i++) {
+    const t = i * gs, x = xOf(t), xs = x.toFixed(1);
+    grid += `<line class="grid" x1="${xs}" y1="${top}" x2="${xs}" y2="${H - 6}"/>`;
+    const anchor = x < 12 ? 'start' : (x > W - 12 ? 'end' : 'middle');
+    axis += `<text class="axt" x="${xs}" y="${top - 11}" text-anchor="${anchor}">${fmtT(t)} ${PARSED.unit}</text>`;
+  }
+
+  // signals
+  let bodyEls = '';
+  sigs.forEach((s, k) => {
+    const hi = top + k * rowH + 14, lo = top + k * rowH + rowH - 18, mid = (hi + lo) / 2;
+    bodyEls += `<line class="rowline" x1="0" y1="${lo + 9}" x2="${W.toFixed(1)}" y2="${lo + 9}"/>`;
+    const ch = s.changes.slice().sort((a, b) => a.t - b.t); if (!ch.length) return;
+    if (s.size > 1) {
+      for (let i = 0; i < ch.length; i++) {
+        const x0 = xOf(ch[i].t), x1 = xOf(i + 1 < ch.length ? ch[i + 1].t : tEnd); if (x1 - x0 < 0.5) continue;
+        if (!/^[01]+$/.test(ch[i].v)) bodyEls += `<rect class="xband" x="${x0.toFixed(1)}" y="${hi}" width="${(x1 - x0).toFixed(1)}" height="${(lo - hi).toFixed(1)}"/>`;
+        else {
+          bodyEls += `<path class="wave w-bus" d="M ${(x0 + SLEW).toFixed(1)} ${hi} H ${(x1 - SLEW).toFixed(1)} M ${(x0 + SLEW).toFixed(1)} ${lo} H ${(x1 - SLEW).toFixed(1)}"/>`;
+          bodyEls += `<path class="wave w-bus" d="M ${x0.toFixed(1)} ${mid} L ${(x0 + SLEW).toFixed(1)} ${hi} M ${x0.toFixed(1)} ${mid} L ${(x0 + SLEW).toFixed(1)} ${lo}"/>`;
+          bodyEls += `<path class="wave w-bus" d="M ${(x1 - SLEW).toFixed(1)} ${hi} L ${x1.toFixed(1)} ${mid} M ${(x1 - SLEW).toFixed(1)} ${lo} L ${x1.toFixed(1)} ${mid}"/>`;
+        }
+        if (x1 - x0 > 30) bodyEls += `<text class="bustext" x="${((x0 + x1) / 2).toFixed(1)}" y="${(mid + 4).toFixed(1)}">${busText(ch[i].v)}</text>`;
+      }
+    } else {
+      const yf = v => sbit(v) === '1' ? hi : sbit(v) === '0' ? lo : mid;
+      let cy = yf(ch[0].v), d = `M 0 ${cy}`;
+      for (let i = 1; i < ch.length; i++) { const x = xOf(ch[i].t).toFixed(1); d += ` H ${x}`; const ny = yf(ch[i].v); if (ny !== cy) { d += ` V ${ny}`; cy = ny; } }
+      d += ` H ${W.toFixed(1)}`;
+      bodyEls += `<path class="wave w-sig" d="${d}"/>`;
+    }
+  });
+
+  scroll.innerHTML = `<svg width="${W.toFixed(1)}" height="${H}" style="width:${W.toFixed(1)}px;height:${H}px;max-width:none;display:block" xmlns="http://www.w3.org/2000/svg">${grid}<line class="axis" x1="0" y1="${top}" x2="${W.toFixed(1)}" y2="${top}"/>${axis}${bodyEls}<line id="cursor" class="cursor" x1="0" y1="${top}" x2="0" y2="${H - 6}" style="display:none"/><line id="playhead" class="playhead" x1="0" y1="${top}" x2="0" y2="${H - 6}" style="display:none"/></svg>`;
+
+  const svg = scroll.querySelector('svg'), cur = svg.querySelector('#cursor'), tip = $('#timetip');
+  scroll.onpointermove = e => { const r = svg.getBoundingClientRect(); const t = Math.max(0, Math.min(tEnd, (e.clientX - r.left) / timeWidthFactor)); const px = (t * timeWidthFactor).toFixed(1);
+    cur.style.display = ''; cur.setAttribute('x1', px); cur.setAttribute('x2', px);
+    tip.style.display = ''; tip.style.left = e.clientX + 'px'; tip.style.top = r.top + 'px'; tip.textContent = fmtT(t) + ' ' + PARSED.unit;
+    sigs.forEach((s, k) => { const el = $('#val-' + k); if (el) el.textContent = s.size > 1 ? busBoth(valueAt(s, t)) : sbit(valueAt(s, t)); });
+    if (CUR_VISUAL) { CURRENT_T = t; renderDevice(t); positionPlayhead(); } };   // scrub: drive the device from the hovered time
+  scroll.onpointerleave = () => { cur.style.display = 'none'; tip.style.display = 'none'; sigs.forEach((s, k) => { const el = $('#val-' + k); if (el) el.textContent = ''; }); };
+  positionPlayhead();   // keep the playhead at CURRENT_T across zoom/fit re-renders
+}
+
+/* FIT: factor so the whole timeline = 100% of the viewport (no scrollbar). */
+function setFit() { if (!PARSED) return; timeWidthFactor = fitFactor(); isFitted = true; renderWaveform(); $('#wave-scroll').scrollLeft = 0; }
+/* ZOOM: scale the factor (±30%), clamp so you never zoom out past fit, redraw,
+   and keep the viewport centre on the same point in time. */
+function zoomBy(mult) {
+  if (!PARSED) return;
+  const s = $('#wave-scroll'), vw = s.clientWidth;
+  const centerT = (s.scrollLeft + vw / 2) / timeWidthFactor;
+  const ff = fitFactor();
+  timeWidthFactor = Math.min(ff * 128, Math.max(ff, timeWidthFactor * mult));   // clamp: fit .. 128x-fit
+  isFitted = timeWidthFactor <= ff * 1.0001;
+  renderWaveform();
+  s.scrollLeft = Math.max(0, centerT * timeWidthFactor - vw / 2);
+}
+
+/* ===================================================================== run */
+const consoleEl = () => $('#console');
+function log(type, msg) {
+  const col = { info: '#94a3b8', ok: '#34d399', err: '#f87171', warn: '#fbbf24', cmd: '#7dd3fc' }[type] || '#cbd5e1';
+  const d = document.createElement('div'); d.innerHTML = `<span style="color:${col}">${String(msg).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</span>`;
+  consoleEl().appendChild(d); consoleEl().scrollTop = consoleEl().scrollHeight;
+}
+function busy(on) { const b = $('#run'); b.disabled = on;
+  $('#run-ic').outerHTML = on ? '<span class="spin" id="run-ic"></span>' : '<span id="run-ic">▶</span>';
+  $('#run-tx').textContent = on ? 'Running' : 'Run'; }
+
+async function run() {
+  if (!editor) return;
+  busy(true); consoleEl().innerHTML = ''; clearMarkers(); $('#stage').textContent = '';
+  const payload = CUR_FILES
+    ? { files: mfEditableNames().map(n => ({ name: n, content: MF[n].model.getValue() })), lesson: CUR_LESSON, step: CUR_STEP }
+    : MODE === 'code'
+      ? { code: mDesign.getValue(), testbench: mTb.getValue(), top: ($('#top-input').value.trim() || 'tb') }
+      : { code: mDesign.getValue(), lesson: CUR_LESSON, step: CUR_STEP };   // step -> lets the backend pick a per-challenge grading tb (gradeTb)
+  log('cmd', CUR_FILES ? `POST /api/simulate  (lesson=${CUR_LESSON}, ${payload.files.length} editable file(s) + server files)`
+    : MODE === 'code' ? `POST /api/simulate  (custom design.vhd + tb.vhd, top=${payload.top})`
+    : `POST /api/simulate  (lesson=${payload.lesson}, hidden tb)`);
+  try {
+    const res = await fetch(API + '/api/simulate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    const data = await res.json();
+    LAST_SIM = data;
+    if (MODE === 'learn') track('run', { lesson: CUR_LESSON, step: CUR_STEP, ok: !!data.ok, stage: data.stage || '' });
+    if (!data.ok) {
+      $('#stage').textContent = data.stage ? `failed @ ${data.stage}` : '';
+      if (data.message) log('err', data.message);
+      if (data.errors && data.errors.length) data.errors.forEach(e => log('err', (e.file ? `${e.file}:${e.line || '?'}:${e.col || '?'}: ` : '') + e.msg));
+      else if (data.raw) log('err', data.raw);
+      else if (data.error) log('err', data.error);
+      applyMarkers(data.errors);
+      PARSED = null; $('#wave-scroll').innerHTML = '<div class="ph">Simulation failed - see console.</div>'; $('#names').innerHTML = ''; $('#wf-meta').textContent = '';
+      return;
+    }
+    PARSED = parseVCD(data.vcd);
+    stopPlay(); CURRENT_T = PARSED.tEnd; renderDevice(CURRENT_T);   // fresh run: stop any playback, show the final state
+    if (WF_COLLAPSED) setCollapsed(false); else setFit();   // reveal the waveform on the first run of a collapsed lesson
+    $('#wf-meta').textContent = `${PARSED.signals.length} signals · ${fmtT(PARSED.tEnd)} ${PARSED.unit}`;
+    log('ok', `simulation ok - ${PARSED.signals.length} traces, ${fmtT(PARSED.tEnd)} ${PARSED.unit}. VCD ${data.vcd.length} bytes.`);
+    if (MODE === 'learn') { RAN_STEPS.add(CUR_STEP); refreshNextLock(); gradeStep(); }
+  } catch (e) {
+    log('err', `network error: ${e.message}. Backend up? (dev: open http://localhost:8080, not file://)`);
+  } finally { busy(false); }
+}
+
+/* ===================================================================== wiring */
+$('#run').addEventListener('click', run);
+if (!ENABLE_SOLUTIONS) { const sb = $('#show-solution'); if (sb) sb.remove(); }   // disabled => do not render at all
+// ---- auto-assessment: runs after every successful simulation (no Check button) ----
+// Grades the CURRENT step: a step's own `check`, or the lesson-level `check` on the final
+// step. Intermediate challenge steps unlock Next on pass; the final step offers Continue.
+function gradeStep() {
+  const l = LESSONS.find(x => x.id === CUR_LESSON); if (!l) return;
+  const steps = l.steps && l.steps.length ? l.steps : [{}];
+  const isLast = CUR_STEP === steps.length - 1;
+  const s = steps[CUR_STEP] || {};
+  const check = s.check || (isLast ? l.check : null);
+  if (!check && !isLast) return;                             // plain run-step: nothing to grade
+  const res = $('#ls-result'), cont = $('#ls-continue');
+  // grade = structural (regex on source) AND behavioral (a self-checking tb's assertions held).
+  // A check may carry either or both; passesCheck handles the structural part (and is a no-op
+  // when there's no match/notMatch), while assertFailures from the backend carry the behaviour.
+  const af = (LAST_SIM && LAST_SIM.assertFailures) || [];
+  const behavioralPass = !(check && check.behavioral) || (!!LAST_SIM && LAST_SIM.ok && af.length === 0);
+  const passed = passesCheck(check, gradedCode(check)) && behavioralPass;
+  track('grade', { lesson: CUR_LESSON, step: CUR_STEP, passed });
+  if (passed) {
+    if (s.check) PASSED_STEPS.add(CUR_STEP);
+    res.className = 'ls-result pass';
+    res.innerHTML = (isLast ? (l.successMsg || s.successMsg) : (s.successMsg || 'Challenge solved! ✓')) || 'Great job! ✓ Lesson complete.';
+    if (isLast) {
+      const next = LESSONS[LESSONS.findIndex(x => x.id === CUR_LESSON) + 1];
+      if (next) { cont.style.display = 'block'; cont.textContent = `Continue → ${next.title}`; cont.onclick = () => gotoLesson(next.id); }
+      else { cont.style.display = 'none'; res.innerHTML += `<br><span style="color:var(--cyan)">🎉 That's the last lesson - you've finished the course.</span>`; }
+    }
+  } else {
+    res.className = 'ls-result fail';
+    if (check && check.behavioral && af.length > 0) {
+      // specific behavioral feedback: the testbench's own report string (escaped; author content)
+      const safe = String(af[0].msg || 'the circuit did not behave as required').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const more = af.length > 1 ? ` <span style="opacity:.7">(+${af.length - 1} more)</span>` : '';
+      res.innerHTML = `<b>Wrong behaviour:</b> ${safe}${more}` + (stepHints(s, l, isLast) ? ' Adjust your code and Run again, or tap <b>Need a hint?</b> above.' : '');
+    } else {
+      // structural fail: keep the answer hidden and point to the hint button
+      res.innerHTML = stepHints(s, l, isLast)
+        ? (s.failMsg || 'Not quite - that does not match the goal yet. Adjust your code and Run again, or tap <b>Need a hint?</b> above.')
+        : (s.hintMsg || (isLast ? l.hintMsg : '') || 'Not quite. Check the hint and try again.');
+    }
+    cont.style.display = 'none';
+  }
+  refreshNextLock();                                         // pass/fail may unlock or re-lock Next
+}
+
+// ---- table of contents (course syllabus) ----
+function buildTOC() {
+  const modules = [];
+  LESSONS.forEach(l => { let m = modules.find(x => x.name === l.module); if (!m) { m = { name: l.module, items: [] }; modules.push(m); } m.items.push(l); });
+  $('#toc-list').innerHTML = modules.map(m =>
+    `<div class="toc-mod">${m.name}</div>` +
+    m.items.map(l => {
+      const cur = l.id === CUR_LESSON;
+      const badge = cur ? '<span class="toc-badge cur">current</span>' : (l.active ? '' : '<span class="toc-badge soon">soon</span>');
+      const num = (l.order != null) ? `L${l.order}` : '';
+      return `<button class="toc-item${cur ? ' current' : ''}${l.active ? '' : ' locked'}" onclick="gotoLesson('${l.id}')"><span class="toc-num">${num}</span><span class="toc-t">${l.title}</span>${badge}</button>`;
+    }).join('')).join('');
+}
+function gotoLesson(id) { closeTOC(); CUR_LESSON = id; if (MODE !== 'learn') show('learn'); else loadLesson(id); }
+function openTOC() { buildTOC(); $('#toc').classList.add('open'); }
+function closeTOC() { $('#toc').classList.remove('open'); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeTOC(); });
+document.querySelectorAll('.zoom').forEach(b => b.addEventListener('click', () => {
+  const z = b.dataset.z;
+  if (z === 'fit') setFit(); else zoomBy(z === 'in' ? 1.3 : 1 / 1.3);
+}));
+// global bus radix: flip HEX <-> BIN and redraw (busText routes both the in-wave labels and names column)
+document.getElementById('radix-btn').addEventListener('click', e => {
+  busRadix = busRadix === 'hex' ? 'bin' : 'hex';
+  e.currentTarget.textContent = busRadix === 'hex' ? 'HEX' : 'BIN';
+  if (PARSED) renderWaveform();
+});
+// device playback controls
+{ const pb = $('#dev-play'), rb = $('#dev-reset'), sb = $('#dev-speed');
+  if (pb) pb.addEventListener('click', playPause);
+  if (rb) rb.addEventListener('click', playReset);
+  if (sb) sb.addEventListener('click', cycleSpeed); }
+// re-fit the waveform to whatever width the panel currently has (rAF-throttled)
+let _redrawRaf = 0;
+function redrawResponsive() {
+  if (_redrawRaf) return;
+  _redrawRaf = requestAnimationFrame(() => {
+    _redrawRaf = 0;
+    if (PARSED && $('#view-work').classList.contains('active')) isFitted ? setFit() : renderWaveform();
+  });
+}
+(function () { const rez = $('#resizer'), left = $('#left'), split = $('#split'); let drag = false;
+  rez.addEventListener('pointerdown', e => { drag = true; rez.setPointerCapture(e.pointerId); });
+  rez.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const r = split.getBoundingClientRect();
+    const w = Math.max(340, Math.min(r.width - 380, e.clientX - r.left));
+    left.style.width = w + 'px'; left.style.flex = '0 0 auto';   // right pane (flex:1 1 0) absorbs the rest
+    redrawResponsive();                                           // -> ResizeObserver also fires as the pane grows
+  });
+  const up = () => drag = false; rez.addEventListener('pointerup', up); rez.addEventListener('pointercancel', up);
+})();
+// vertical splitter: drag to grow the editor and shrink the console (and vice-versa)
+(function () { const rez = $('#v-resizer'), left = $('#left'), cons = $('#console-pane'); let drag = false;
+  rez.addEventListener('pointerdown', e => { drag = true; rez.setPointerCapture(e.pointerId); });
+  rez.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const r = left.getBoundingClientRect();
+    cons.style.height = Math.max(80, Math.min(r.height - 180, r.bottom - e.clientY)) + 'px';  // console from bar to bottom; editor (flex-1) takes the rest
+    if (editor) editor.layout();
+  });
+  const up = () => drag = false; rez.addEventListener('pointerup', up); rez.addEventListener('pointercancel', up);
+})();
+// Observe the PANE (.wf), not the scroller: the pane's size only changes from real
+// layout (splitter / window), never from its own scrollbar - so no feedback cascade.
+new ResizeObserver(redrawResponsive).observe($('.wf'));
+
+// resizable instructions pane: drag the divider to set the sidebar width
+(function () { const rez = $('#ls-resizer'), sb = $('#lesson-sidebar'), row = $('#work-row'); let drag = false;
+  rez.addEventListener('pointerdown', e => { drag = true; rez.setPointerCapture(e.pointerId); });
+  rez.addEventListener('pointermove', e => { if (!drag) return; const r = row.getBoundingClientRect(); const w = Math.max(240, Math.min(640, e.clientX - r.left)); sb.style.flex = '0 0 ' + w + 'px'; sb.style.maxWidth = 'none'; if (editor) editor.layout(); if (PARSED && !WF_COLLAPSED) renderWaveform(); });
+  const up = () => drag = false; rez.addEventListener('pointerup', up); rez.addEventListener('pointercancel', up);
+})();
+(async function health() {
+  const el = $('#status');
+  try { const r = await fetch(API + '/api/health'); const j = await r.json();
+    el.textContent = j.ok ? 'backend ✓' : 'backend ?'; el.style.color = '#34d399'; el.style.borderColor = '#14532d';
+  } catch { el.textContent = 'backend offline'; el.style.color = '#f87171'; el.style.borderColor = '#7f1d1d'; }
+})();
+
+/* ---------- Report a problem (in-app feedback) ---------- */
+const APP_VERSION = '2026-06-18';
+function feedbackCode() {
+  try {
+    if (CUR_FILES) return mfEditableNames().map(n => `-- ${n}\n${MF[n].model.getValue()}`).join('\n\n');
+    let s = (mDesign && mDesign.getValue()) || '';
+    if (MODE !== 'learn' && mTb) s += '\n\n-- testbench\n' + mTb.getValue();
+    return s;
+  } catch { return ''; }
+}
+function simSummary() {
+  if (!LAST_SIM) return 'no run yet';
+  if (LAST_SIM.ok) return `ok (${(LAST_SIM.assertFailures || []).length} assertion fail)`;
+  return `FAIL @ ${LAST_SIM.stage || '?'}: ${LAST_SIM.message || LAST_SIM.error || (LAST_SIM.errors && LAST_SIM.errors[0] && LAST_SIM.errors[0].msg) || ''}`.slice(0, 300);
+}
+function openFeedback() {
+  const res = $('#fb-result'); res.textContent = ''; res.style.color = '';
+  const send = $('#fb-send'); send.disabled = false; send.textContent = 'Send report';
+  $('#feedback').classList.add('open');
+  setTimeout(() => $('#fb-msg').focus(), 60);
+  try { track('feedback_open', { lesson: CUR_LESSON, step: CUR_STEP }); } catch {}
+}
+function closeFeedback() { $('#feedback').classList.remove('open'); }
+async function submitFeedback() {
+  const msg = $('#fb-msg').value.trim(), res = $('#fb-result');
+  if (!msg) { res.textContent = 'Please describe the problem first.'; res.style.color = 'var(--gold)'; $('#fb-msg').focus(); return; }
+  const send = $('#fb-send'); send.disabled = true; send.textContent = 'Sending…';
+  const payload = {
+    message: msg, email: $('#fb-email').value.trim(), website: $('#fb-website').value,   // website = honeypot
+    mode: MODE, lesson: CUR_LESSON, step: CUR_STEP,
+    sim: simSummary(), code: feedbackCode(), ver: APP_VERSION, sid: SID,
+  };
+  try {
+    const r = await fetch(API + '/api/feedback', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+    if (!r.ok) throw new Error('http ' + r.status);
+    res.textContent = '✓ Thanks! Your report was sent.'; res.style.color = 'var(--emerald)';
+    $('#fb-msg').value = ''; $('#fb-email').value = '';
+    try { track('feedback_send', { lesson: CUR_LESSON, step: CUR_STEP }); } catch {}
+    setTimeout(closeFeedback, 1400);
+  } catch (e) {
+    res.innerHTML = 'Could not send (' + (e.message || 'error') + '). You can also email <b>dvir369@gmail.com</b>.'; res.style.color = '#f87171';
+    send.disabled = false; send.textContent = 'Send report';
+  }
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#feedback').classList.contains('open')) closeFeedback(); });
+</script>
+</body>
+</html>

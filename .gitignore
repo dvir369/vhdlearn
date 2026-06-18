@@ -1,0 +1,22 @@
+# secrets - never commit (see .env.example for the template)
+.env
+
+# local tooling / agent state (internal dev notes, not for the public repo)
+.claude/
+.tools/
+skills-lock.json
+CLAUDE.md
+RTK.md
+
+# dependencies & build output
+node_modules/
+backend/node_modules/
+
+# throwaway verification scripts
+_verify_*.mjs
+_verify_*.js
+
+# logs & OS cruft
+*.log
+.DS_Store
+Thumbs.db
