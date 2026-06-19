@@ -8,7 +8,7 @@ You write real VHDL in a Monaco editor, a backend compiles and simulates it with
 SVG. A ten-lesson curriculum takes you from a single logic gate to a complete,
 self-verified traffic-light controller - with automatic, behavior-based grading.
 
-> **Live demo:** _<add your deployed URL here>_
+> **Live demo:** [vhdlearn-1019019880712.us-central1.run.app](https://vhdlearn-1019019880712.us-central1.run.app)
 > **No install required** - it runs in the browser against a hosted GHDL backend.
 
 <!-- Add a screenshot or GIF of the workbench + waveform here for recruiters:
